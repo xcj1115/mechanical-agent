@@ -1,0 +1,4 @@
+ezdxf==1.4.5
+pywin32==311
+pypdfium2==5.15.2
+Pillow==12.2.0

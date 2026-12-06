@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self';">
+  <title>Mechanical Agent</title>
+  <link rel="stylesheet" href="./workbench.css">
+  <link rel="stylesheet" href="./settings.css">
+  <link rel="stylesheet" href="./agent.css">
+  <link rel="stylesheet" href="./refine.css">
+  <script type="module" src="./workbench.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#content">跳至工作区</a>
+  <header class="titlebar">
+    <button id="sidebar-toggle" type="button" class="icon-button" aria-label="收起侧栏" aria-expanded="true" aria-controls="sidebar" title="收起侧栏"><i data-icon="sidebar"></i></button>
+    <button id="nav-back" type="button" class="icon-button" aria-label="后退" title="后退" disabled><i data-icon="left"></i></button>
+    <button id="nav-forward" type="button" class="icon-button" aria-label="前进" title="前进" disabled><i data-icon="right"></i></button>
+    <span class="title-label">Mechanical Agent</span>
+  </header>
+  <div class="desktop-layout" id="shell">
+    <nav class="activity-bar" aria-label="主导航">
+      <button id="workspace-home" type="button" class="icon-button" data-page="work" aria-label="工作台" title="工作台" aria-current="page"><i data-icon="home"></i></button>
+      <button id="activity-search" type="button" class="icon-button" data-page="history" aria-label="任务历史" title="任务历史 (Ctrl+K)"><i data-icon="history"></i></button>
+      <button id="cad-open" type="button" class="icon-button" aria-controls="rail" aria-expanded="false" title="CAD 环境" aria-label="CAD 环境"><i data-icon="monitor"></i><span class="status-dot" id="cad-indicator"></span></button>
+      <button id="settings-open" type="button" class="icon-button" data-page="settings" aria-label="设置" title="设置"><i data-icon="settings"></i></button>
+    </nav>
+    <aside class="sidebar" id="sidebar" aria-label="项目与任务">
+      <div class="side-brand"><img class="brand-mark" src="./assets/mark.svg" width="22" height="22" alt=""><span>Mechanical Agent</span><button type="button" class="icon-button" id="sidebar-search" aria-label="搜索任务" title="搜索任务 (Ctrl+K)"><i data-icon="search"></i></button></div>
+      <nav class="navigation" aria-label="任务操作">
+        <button id="new-task" type="button" class="nav-link new-task" title="新建任务 (Ctrl+N)"><i data-icon="compose"></i><span>新建任务</span><kbd aria-hidden="true">Ctrl+N</kbd></button>
+        <button id="new-chat" type="button" class="nav-link" title="开始无项目对话"><i data-icon="chat"></i><span>无项目对话</span></button>
+      </nav>
+      <div class="side-scroll">
+        <section class="pinned-nav" id="pinned-section" aria-labelledby="pinned-heading" hidden><h2 id="pinned-heading">置顶</h2><div id="pinned-list" class="session-list"></div></section>
+        <section class="project-nav" aria-labelledby="project-heading">
+          <div class="side-section-head">
+            <h2 id="project-heading">项目</h2>
+            <button type="button" id="add-project" class="project-add button ghost compact" aria-label="添加项目" title="选择本地文件夹作为项目"><i data-icon="plus"></i>添加</button>
+          </div>
+          <div id="project-list"></div>
+        </section>
+        <section class="workflow-nav" aria-labelledby="workflow-heading">
+          <h2 id="workflow-heading">工作流</h2>
+          <button type="button" class="nav-link project-tool" data-quick-module="sw_to_cad"><i data-icon="drawing"></i><span>模型出图</span></button>
+          <button type="button" class="nav-link project-tool" data-quick-module="cad_to_sw"><i data-icon="cube"></i><span>图纸建模</span></button>
+        </section>
+        <section class="recent" aria-labelledby="recent-heading"><h2 id="recent-heading">无项目记录</h2><div id="recent-list"></div></section>
+      </div>
+      <div class="sidebar-footer"><span class="app-version">本地工作区 <span aria-hidden="true">·</span> v<span id="version"></span></span></div>
+    </aside>
+    <div class="pane-divider" id="sidebar-divider" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="sidebar" aria-label="项目侧栏宽度" title="拖动调整项目侧栏宽度，双击恢复默认" hidden></div>
+    <main id="content" tabindex="-1" aria-label="工作区">
+      <div class="workspace-bar">
+        <div class="workspace-heading" id="workspace-heading"><i data-icon="folder"></i><span id="workspace-title">新建任务</span><span id="workspace-badge" class="status-badge" hidden></span></div>
+        <div class="workspace-actions">
+          <button type="button" class="icon-button" id="compact-new" title="新建任务 (Ctrl+N)" aria-label="新建任务" hidden><i data-icon="compose"></i></button>
+          <button type="button" class="icon-button" id="compact-chat" title="无项目对话" aria-label="无项目对话" hidden><i data-icon="chat"></i></button>
+          <span id="chat-model-chip" class="chat-model-chip" hidden></span>
+          <button type="button" class="button ghost compact" id="chat-files-toggle" title="查看这个对话的文件" aria-label="查看这个对话的文件" aria-controls="rail" hidden><i data-icon="paperclip"></i><span>文件</span><span id="chat-files-toggle-count" class="chat-files-badge"></span></button>
+          <button type="button" class="icon-button" id="session-more" aria-label="更多操作" aria-haspopup="menu" aria-expanded="false" title="重命名、置顶、归档、导出或删除" hidden><i data-icon="more"></i></button>
+          <button type="button" class="button ghost compact side-launch-btn" id="side-chat-sub-btn" aria-controls="side-chat-pane" aria-pressed="false" title="在右侧栏开启独立侧边子对话，不打断主界面"><i data-icon="branch"></i><span>开启侧面子对话</span></button>
+          <button type="button" class="button ghost compact" id="summary-toggle" aria-label="摘要" aria-controls="task-summary" aria-expanded="false" title="摘要"><i data-icon="sliders"></i><span>摘要</span></button>
+          <button type="button" class="icon-button" id="rail-toggle" aria-controls="rail" aria-expanded="false" aria-label="打开右侧面板" title="打开右侧面板"><i data-icon="panel"></i></button>
+        </div>
+        <section class="task-summary" id="task-summary" aria-label="任务摘要" hidden>
+          <div class="summary-scroll">
+            <details id="summary-plan" hidden>
+              <summary><span>执行计划</span><i data-icon="right"></i></summary>
+              <ol id="summary-steps" class="summary-steps"></ol>
+            </details>
+            <details id="summary-outputs">
+              <summary><span id="summary-output-label">输出内容 · 0</span><i data-icon="right"></i></summary>
+              <div class="summary-list" id="summary-output-list"></div>
+            </details>
+            <section aria-labelledby="summary-source-label">
+              <div class="summary-head"><h2 id="summary-source-label">来源</h2><button id="summary-add" type="button" class="icon-button" title="添加来源文件" aria-label="添加来源文件"><i data-icon="plus"></i></button></div>
+              <div class="summary-list" id="summary-source-list"></div>
+            </section>
+          </div>
+          <div id="summary-actions" class="summary-actions" hidden>
+            <button id="summary-all" type="button"><i data-icon="folder"></i>查看全部<i data-icon="right"></i></button>
+            <button id="summary-log" type="button"><i data-icon="activity"></i>执行记录</button>
+          </div>
+        </section>
+      </div>
+      <section id="work-page" class="page work-page" aria-label="任务会话">
+        <div class="draft-view" id="draft">
+          <div class="welcome work-welcome">
+            <div class="work-hero-head">
+              <div class="work-hero-title">
+                <h1 id="work-title">新建 CAD 任务</h1>
+              </div>
+              <button type="button" class="env-pill" id="start-environment" aria-controls="rail" title="检查 CAD 软件连接">
+                <span class="status-dot" id="start-cad-indicator" aria-hidden="true"></span>
+                <span id="start-cad-summary">检查 CAD 环境</span>
+              </button>
+            </div>
+            <div class="welcome-actions" role="group" aria-label="核心工作流">
+              <button type="button" class="start-card" data-start-module="sw_to_cad" aria-pressed="true">
+                <div class="start-card-art"><img src="./assets/card-sw-to-cad.png" width="72" height="72" alt=""></div>
+                <span class="start-card-copy">
+                  <strong>模型出图</strong>
+                  <small>SolidWorks 模型 → 规范 DWG / PDF 工程图</small>
+                </span>
+                <i class="start-check" data-icon="check"></i>
+              </button>
+              <button type="button" class="start-card" data-start-module="cad_to_sw" aria-pressed="false">
+                <div class="start-card-art"><img src="./assets/card-cad-to-sw.png" width="72" height="72" alt=""></div>
+                <span class="start-card-copy">
+                  <strong>图纸建模</strong>
+                  <small>PDF 自动分类分割 · 图纸 → SolidWorks 实体</small>
+                </span>
+                <i class="start-check" data-icon="check"></i>
+              </button>
+            </div>
+            <div class="roadmap-strip" aria-label="规划中的能力">
+              <span class="roadmap-chip"><i data-icon="image"></i><span>模型渲染</span><em>规划中</em></span>
+              <span class="roadmap-chip"><i data-icon="grid"></i><span>数值仿真</span><em>规划中</em></span>
+            </div>
+          </div>
+        </div>
+        <section class="thread-view" id="thread" aria-label="任务记录" hidden>
+          <nav class="thread-outline" aria-label="会话内导航">
+            <button type="button" data-jump="thread-request" aria-label="跳转到任务来源" title="任务来源"></button>
+            <button type="button" data-jump="thread-log" aria-label="跳转到执行步骤" title="执行步骤"></button>
+            <button type="button" data-jump="thread-results" aria-label="跳转到输出内容" title="输出内容"></button>
+          </nav>
+          <div class="thread-scroll" id="thread-scroll" tabindex="0" aria-label="任务会话内容">
+            <div class="thread-inner">
+              <details id="thread-previous" class="thread-log" hidden>
+                <summary><i data-icon="history"></i><span id="thread-previous-label">前文记录</span><i data-icon="right"></i></summary>
+                <ol id="thread-previous-list" class="thread-activity"></ol>
+              </details>
+              <div id="thread-request" class="thread-request"></div>
+              <article class="thread-agent" aria-label="Mechanical Agent 的执行结果">
+                <div class="agent-heading"><img src="./assets/mark.svg" width="22" height="22" alt=""><strong>Mechanical Agent</strong></div>
+                <p id="thread-status" class="thread-status" role="status"></p>
+                <details id="thread-log" class="thread-log" hidden>
+                  <summary><i data-icon="terminal"></i><span id="thread-log-label">执行步骤</span><i data-icon="right"></i></summary>
+                  <ol id="thread-activity" class="thread-activity" aria-label="执行步骤"></ol>
+                </details>
+                <div id="thread-results" class="thread-results"></div>
+              </article>
+            </div>
+          </div>
+        </section>
+        <section id="chat-view" class="chat-view" aria-label="无项目对话" hidden>
+          <div id="chat-scroll" class="thread-scroll chat-scroll" tabindex="0" aria-label="对话内容">
+            <div id="chat-welcome" class="welcome chat-welcome">
+              <h1><i class="welcome-mark" data-icon="chat"></i>开始一段对话</h1>
+              <p>选择模型，输入消息即可开始。对话会保存在「无项目记录」。</p>
+            </div>
+            <div class="chat-transcript" id="chat-transcript" hidden>
+              <div id="chat-messages" class="chat-messages" role="log" aria-label="对话消息"></div>
+              <p id="chat-status" class="chat-status" role="status" hidden></p>
+              <div class="chat-retry-row"><button id="retry-chat" type="button" class="button ghost compact" hidden>编辑后重试</button><button id="resend-chat" type="button" class="button secondary compact" hidden><i data-icon="refresh"></i>重试</button></div>
+              <p id="archived-banner" class="archived-banner" hidden><span>此对话已归档，取消归档后可以继续。</span><button id="archived-restore" type="button" class="button secondary compact">取消归档</button></p>
+            </div>
+          </div>
+        </section>
+        <div class="composer-dock" id="composer-dock">
+          <div id="active-footer" class="active-footer" hidden><span><i data-icon="activity"></i><span id="active-message">任务正在执行</span></span><button type="button" id="thread-stop" class="button danger compact"><i data-icon="stop"></i>停止任务</button></div>
+          <form id="task-form" novalidate>
+            <fieldset id="job-fields">
+              <legend id="composer-legend" class="sr-only">提交 CAD 任务</legend>
+              <div class="composer" id="composer">
+                <div class="source-intake">
+                  <div class="source-controls">
+                    <button id="drop" type="button" class="button secondary" aria-describedby="source-tip"><i data-icon="upload"></i><span id="drop-label">选择模型文件</span></button>
+                    <small id="source-tip">SLDPRT / SLDASM · 支持拖入或粘贴</small>
+                  </div>
+                  <div id="source-list" class="chips" aria-label="所选文件"></div>
+                </div>
+                <details id="pdf-source" class="optional" hidden>
+                  <summary id="visual-source-title">PDF 自动读取、分类与分割</summary>
+                  <div id="pdf-auto-bar" class="pdf-auto-bar" hidden>
+                    <span id="pdf-split-status" class="pdf-split-status" role="status">选择 PDF 后将自动分割并识别分类</span>
+                    <div class="pdf-auto-actions">
+                      <button id="pdf-auto-rescan" type="button" class="button secondary compact">重新读取分割</button>
+                      <button id="pdf-open-split" type="button" class="button ghost compact" hidden>打开拆分目录</button>
+                    </div>
+                  </div>
+                  <div id="pdf-sheet-results" class="pdf-sheet-results" hidden></div>
+                  <div class="pdf-source-controls"><label for="pdf-source-page" id="pdf-page-label">物理页码</label><input id="pdf-source-page" type="number" min="1" max="99999" step="1" value="1"><button id="pdf-source-preview" type="button" class="button secondary compact">预览该页</button><span id="pdf-source-count" role="status"></span><small>建模单位 mm</small></div>
+                  <img id="pdf-source-image" alt="所选图纸预览" hidden>
+                </details>
+                <label class="sr-only" for="notes">任务说明（可选）</label>
+                <textarea id="notes" maxlength="6000" rows="2" placeholder="任务备注（可选）"></textarea>
+                <div id="edit-banner" class="edit-banner" hidden><i data-icon="compose"></i><span id="edit-banner-text">正在编辑消息，发送后会替换之后的回复</span><button id="edit-cancel" type="button" class="button ghost compact">取消编辑</button></div>
+                <div id="chat-files" class="chips chat-files" aria-label="对话附件" hidden></div>
+                <textarea id="chat-notes" maxlength="20000" rows="2" aria-label="对话消息" placeholder="输入消息，拖入或粘贴文件，或输入 / 查看命令…" aria-autocomplete="list" aria-controls="slash-menu" hidden></textarea>
+                <div id="slash-menu" class="slash-menu" role="listbox" aria-label="命令" hidden></div>
+                <details id="extras" class="attachments" hidden><summary id="optional-title">添加附件</summary><div class="attach-content">
+                  <button id="pick-attachment" type="button" class="button secondary compact"><i data-icon="paperclip"></i>选择附件</button><span id="attachment-name"></span><button type="button" hidden id="clear-attachment" class="button ghost compact">移除</button>
+                </div></details>
+                <div id="task-models" class="ai-route" hidden></div>
+                <label id="review-drawing-option" class="review-drawing-option" hidden><input id="review-drawing" type="checkbox"> 复核实际图纸，支持排版和孔位返修</label>
+                <div class="composer-bar">
+                <div class="composer-start">
+                <details id="module-picker" class="chooser">
+                  <summary title="任务方向" aria-label="任务方向：模型出图"><i id="module-icon" data-icon="drawing"></i><span id="module-label">模型出图</span><i class="chooser-chevron" data-icon="down"></i></summary>
+                  <div class="choice-list" aria-label="任务方向" role="group">
+                    <button type="button" class="direction choice" data-module="sw_to_cad" aria-pressed="true"><i data-icon="drawing"></i><span><strong>模型出图</strong><small>SolidWorks 零件或装配 → 工程图</small></span><i class="choice-check" data-icon="check"></i></button>
+                    <button type="button" class="direction choice" data-module="cad_to_sw" aria-pressed="false"><i data-icon="cube"></i><span><strong>图纸建模</strong><small>DWG / DXF / PDF → SolidWorks 零件</small></span><i class="choice-check" data-icon="check"></i></button>
+                  </div>
+                </details>
+                <details id="mode-picker" class="chooser">
+                  <summary title="执行方式" aria-label="执行方式：本地执行"><i id="mode-icon" data-icon="terminal"></i><span id="mode-label">本地执行</span><i class="chooser-chevron" data-icon="down"></i></summary>
+                  <div class="choice-list" aria-label="执行方式" role="group">
+                    <button type="button" class="choice" data-mode="local" aria-pressed="true"><i data-icon="terminal"></i><span><strong>本地执行</strong><small>调用 CAD，生成模型或图纸</small></span><i class="choice-check" data-icon="check"></i></button>
+                    <button type="button" class="choice" data-mode="models" aria-pressed="false"><i data-icon="layers"></i><span><strong>模型协作</strong><small>将任务证据发给所选模型，生成候选方案</small></span><i class="choice-check" data-icon="check"></i></button>
+                  </div>
+                </details>
+                </div>
+                <button id="chat-attach" type="button" class="icon-button chat-tool" aria-label="添加附件" title="添加附件：图片、PDF、Word、Excel、PowerPoint、文本或 CAD 文件，也可以直接拖入或粘贴截图" hidden><i data-icon="paperclip"></i></button>
+                <span id="chat-hint" class="mode-hint chat-hint" title="较长的对话会自动压缩较早的内容。" hidden>仅发送文字</span>
+                <span id="context-meter" class="context-meter" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><circle id="context-ring" cx="10" cy="10" r="7.5"/></svg><span id="context-text"></span></span>
+                <div class="composer-end">
+                  <div class="inference-control" id="inference-control">
+                    <button type="button" id="inference-chip" class="inference-chip" aria-haspopup="dialog" aria-expanded="false" aria-controls="inference-popover" title="选择模型和思考强度"><span id="inference-model-label">模型</span><span id="inference-effort-label" class="inference-chip-effort"></span></button>
+                    <div id="inference-popover" class="inference-popover" role="dialog" aria-label="模型与思考强度" hidden>
+                      <div id="effort-view" class="effort-view">
+                        <p id="effort-title" class="effort-title">默认</p>
+                        <button type="button" id="inference-model-link" class="effort-model-link" aria-controls="model-view"><span id="effort-model-name">选择模型</span><i data-icon="right"></i></button>
+                        <div id="inference-effort-list" class="effort-slider" role="radiogroup" aria-label="思考强度"></div>
+                        <p id="effort-note" class="effort-note"></p>
+                      </div>
+                      <div id="model-view" class="model-view" hidden>
+                        <p class="menu-caption">选择模型</p>
+                        <label class="inference-search"><i data-icon="search"></i><input id="model-search" type="search" autocomplete="off" placeholder="搜索模型或供应商…" aria-label="搜索模型或供应商"></label>
+                        <div id="inference-model-list" class="inference-list model-list" role="group" aria-label="模型与供应商"></div>
+                        <button type="button" class="inference-menu-action" id="inference-settings"><i data-icon="settings"></i>管理模型与 API<i data-icon="right"></i></button>
+                      </div>
+                    </div>
+                  </div>
+                  <button class="send-button stop-button" id="chat-stop" type="button" title="停止生成" aria-label="停止生成" hidden><i data-icon="stop"></i></button>
+                  <button class="send-button" id="run-task" type="submit" title="开始出图"><span id="run-label">开始出图</span><i data-icon="arrow"></i></button>
+                </div>
+                </div>
+              </div>
+              <div class="draft-tools">
+                <button type="button" id="pick-output" class="button ghost compact output" title="更改任务输出目录"><i data-icon="folder"></i><span>保存目录</span><strong id="output-name">任务</strong><i data-icon="down"></i></button>
+                <label class="auto-assemble-toggle" id="quick-auto-assemble-wrap" title="勾选后：输入含总装配图与零件图的 PDF，可一次性自动完成识图、全部零件并行建模及 SolidWorks 总装配" hidden>
+                  <input type="checkbox" id="quick-auto-assemble">
+                  <span>完成建模后自动装配</span>
+                </label>
+              </div>
+            </fieldset>
+            <p id="task-error" class="notice error" role="alert" tabindex="-1" hidden></p>
+          </form>
+        </div>
+      </section>
+      <section id="history-page" class="page inner-page" hidden aria-labelledby="history-title">
+        <div class="page-header"><h1 id="history-title" tabindex="-1">任务历史</h1><p>按项目、文件名、对话标题或对话内容搜索。</p></div>
+        <div class="history-tools"><div class="segments history-filter" id="history-filter" role="group" aria-label="筛选记录"><button type="button" data-filter="all" aria-pressed="true">全部</button><button type="button" data-filter="chat" aria-pressed="false">对话</button><button type="button" data-filter="task" aria-pressed="false">CAD 任务</button><button type="button" data-filter="pinned" aria-pressed="false">置顶</button><button type="button" data-filter="archived" aria-pressed="false">已归档</button></div><button type="button" id="history-clear-archived" class="button danger compact" hidden><i data-icon="trash"></i>删除全部已归档</button></div>
+        <label class="history-search"><i data-icon="search"></i><input type="search" id="history-search" placeholder="搜索任务" aria-label="搜索历史任务" autocomplete="off"></label>
+        <p id="history-warning" class="notice error" hidden role="status"></p>
+        <div class="history-list" id="history-list" aria-label="历史任务"></div>
+      </section>
+      <section id="settings-page" class="page settings-page" hidden aria-label="设置">
+        <aside class="settings-sidebar" aria-label="设置菜单">
+          <div class="settings-sidebar-heading"><h2>设置</h2><button id="settings-back" class="settings-back" type="button"><i data-icon="arrow-back"></i><span>返回应用</span></button></div>
+          <label class="settings-search"><i data-icon="search"></i><input id="settings-search" type="search" placeholder="搜索设置…" aria-label="搜索设置" autocomplete="off"></label>
+          <nav id="settings-nav" aria-label="设置分区">
+            <div class="settings-nav-group"><p>工作台</p>
+              <button type="button" data-settings-nav="general" data-keywords="常规 外观 浅色 深色 系统 主题 执行步骤 日志" aria-current="page" aria-controls="settings-general"><i data-icon="settings"></i><span>常规</span></button>
+              <button type="button" data-settings-nav="workspace" data-keywords="工作区 默认输出 目录 文件 面板 新建任务 模型出图 图纸建模 本地执行" aria-controls="settings-workspace"><i data-icon="folder"></i><span>工作区</span></button>
+              <button type="button" data-settings-nav="personal" data-keywords="个性化 长期指令 系统提示词 自定义 流式 压缩 上下文 通知 AGENTS.md" aria-controls="settings-personal"><i data-icon="compose"></i><span>个性化与对话</span></button>
+              <button type="button" data-settings-nav="data" data-keywords="归档 已归档 删除 数据 记录 对话 历史 导出" aria-controls="settings-data"><i data-icon="archive"></i><span>归档与数据</span></button>
+            </div>
+            <div class="settings-nav-group"><p>模型</p>
+              <button type="button" data-settings-nav="providers" data-keywords="模型 API 连接 供应商 密钥 思考强度 推理 DeepSeek" aria-controls="settings-providers"><i data-icon="chip"></i><span>模型与 API</span></button>
+              <button type="button" data-settings-nav="routes" data-keywords="任务分工 模型 路由 理解 规划 复核" aria-controls="settings-routes"><i data-icon="sliders"></i><span>任务分工</span></button>
+              <button type="button" data-settings-nav="usage" data-keywords="用量 token 统计 费用 输入 输出 缓存 速度" aria-controls="settings-usage"><i data-icon="activity"></i><span>用量</span></button>
+            </div>
+            <div class="settings-nav-group"><p>机械制图</p>
+              <button type="button" data-settings-nav="templates" data-keywords="模型出图模板 图框 CAD DWG 纸幅 标注" aria-controls="settings-templates"><i data-icon="drawing"></i><span>模型出图模板</span></button>
+              <button type="button" data-settings-nav="cad" data-keywords="CAD 环境 软件 SolidWorks AutoCAD 连接 版本" aria-controls="settings-cad"><i data-icon="monitor"></i><span>CAD 环境</span></button>
+            </div>
+            <div class="settings-nav-group"><p>帮助</p>
+              <button type="button" data-settings-nav="shortcuts" data-keywords="快捷键 键盘 操作 使用 关于 版本" aria-controls="settings-shortcuts"><i data-icon="keyboard"></i><span>快捷键与关于</span></button>
+            </div>
+            <p id="settings-search-empty" class="settings-search-empty" role="status" hidden>没有匹配的设置</p>
+          </nav>
+          <p class="settings-sidebar-footer">Mechanical Agent</p>
+        </aside>
+        <div id="settings-scroll" class="settings-scroll">
+          <section class="settings-panel" id="settings-general" data-settings-panel="general" aria-labelledby="settings-general-title">
+            <header class="settings-page-heading"><p class="settings-eyebrow">工作台</p><h1 id="settings-general-title" tabindex="-1">常规</h1><p>设置 Mechanical Agent 的外观和执行记录。</p></header>
+            <section class="preference-section" aria-labelledby="appearance-title">
+              <h2 id="appearance-title">外观</h2>
+              <div class="theme-options" role="group" aria-label="外观主题">
+                <button type="button" class="theme-option" data-theme="light" aria-pressed="false"><i data-icon="sun"></i><strong>浅色</strong></button>
+                <button type="button" class="theme-option" data-theme="dark" aria-pressed="false"><i data-icon="moon"></i><strong>深色</strong></button>
+                <button type="button" class="theme-option" data-theme="system" aria-pressed="true"><i data-icon="monitor"></i><strong>跟随系统</strong></button>
+              </div>
+            </section>
+            <section class="preference-section" aria-labelledby="display-title">
+              <h2 id="display-title">显示</h2>
+              <div class="pref-group">
+                <div class="pref-row"><label for="pref-steps"><strong>执行步骤显示</strong><small>会话和右侧任务记录中的步骤描述。</small></label><select id="pref-steps" data-pref="steps"><option value="standard">标准</option><option value="compact">简洁</option></select></div>
+                <div class="pref-row"><label for="pref-panel"><strong>右侧文件面板</strong><small>工作台打开时的面板状态。工作时仍可随时切换。</small></label><select id="pref-panel" data-pref="panel"><option value="closed">默认收起</option><option value="open">默认展开</option></select></div>
+                <div class="pref-row"><div><strong>快捷键</strong><small>查看新建、提交任务和面板操作。</small></div><button type="button" class="button secondary compact" data-settings-link="shortcuts">查看快捷键</button></div>
+              </div>
+            </section>
+          </section>
+          <section class="settings-panel" id="settings-workspace" data-settings-panel="workspace" aria-labelledby="settings-workspace-title" hidden>
+            <header class="settings-page-heading"><p class="settings-eyebrow">工作台</p><h1 id="settings-workspace-title" tabindex="-1">工作区</h1><p>设定新任务的默认选择和文件保存位置。</p></header>
+            <section class="preference-section" aria-labelledby="job-defaults-title"><h2 id="job-defaults-title">新建任务</h2>
+              <div class="pref-group">
+                <div class="pref-row"><label for="pref-module"><strong>默认任务方向</strong><small>打开工作台或点击新建任务时采用。</small></label><select id="pref-module" data-pref="module"><option value="sw_to_cad">模型出图</option><option value="cad_to_sw">图纸建模</option></select></div>
+                <div class="pref-row"><label for="pref-mode"><strong>默认执行方式</strong><small>本地调用 CAD，或使用选定模型生成分析方案。</small></label><select id="pref-mode" data-pref="mode"><option value="local">本地执行</option><option value="models">模型协作</option></select></div>
+              </div>
+            </section>
+            <section class="preference-section" aria-labelledby="output-defaults-title"><h2 id="output-defaults-title">任务产物</h2>
+              <div class="pref-group"><div class="pref-row pref-folder"><div><strong>默认输出目录</strong><small id="pref-output-value">沿用上次使用的目录</small></div><div class="pref-actions"><button type="button" id="pref-output-reset" class="button ghost compact" hidden>恢复默认</button><button type="button" id="pref-output" class="button secondary compact"><i data-icon="folder"></i>选择目录</button></div></div></div>
+            </section>
+          </section>
+          <section class="settings-panel" id="settings-personal" data-settings-panel="personal" aria-labelledby="settings-personal-title" hidden>
+            <header class="settings-page-heading"><p class="settings-eyebrow">工作台</p><h1 id="settings-personal-title" tabindex="-1">个性化与对话</h1><p>设置每次对话都会附带的长期指令，以及回复和上下文的处理方式。</p></header>
+            <section class="preference-section" aria-labelledby="instructions-title"><h2 id="instructions-title">长期指令</h2>
+              <div class="pref-group"><div class="pref-row pref-stack"><label for="pref-instructions"><strong>对所有对话生效</strong><small>项目对话还会读取项目文件夹中的 AGENTS.md。</small></label><textarea id="pref-instructions" rows="6" maxlength="20000" placeholder="填写常用标准、单位或回答偏好…"></textarea><div class="pref-actions"><span id="instructions-note" class="inline-status" role="status"></span><button type="button" id="instructions-save" class="button primary compact">保存指令</button></div></div></div>
+            </section>
+            <section class="preference-section" aria-labelledby="reply-title"><h2 id="reply-title">回复与上下文</h2>
+              <div class="pref-group">
+                <div class="pref-row"><label for="pref-stream"><strong>流式输出</strong><small>边生成边显示回复和思考过程。网关不支持时关闭。</small></label><input type="checkbox" class="switch" id="pref-stream" data-agent-pref="stream"></div>
+                <div class="pref-row"><label for="pref-compact"><strong>自动压缩上下文</strong><small>对话超过模型上下文时，把较早的消息压缩为摘要后继续。关闭后直接省略最早的消息。</small></label><input type="checkbox" class="switch" id="pref-compact" data-agent-pref="autoCompact"></div>
+                <div class="pref-row"><label for="pref-agent-tools"><strong>允许模型使用工具</strong><small>对话中的模型可以读取项目和对话文件、查看 CAD 摘要；运行 CAD 任务和写入文件前会先征得你的同意。目前支持 OpenAI Chat Completions 协议的模型。</small></label><input type="checkbox" class="switch" id="pref-agent-tools" data-agent-pref="agentTools"></div>
+                <div class="pref-row"><label for="pref-notify"><strong>完成通知</strong><small>窗口不在前台时，任务完成或模型回复后发送系统通知。</small></label><input type="checkbox" class="switch" id="pref-notify" data-agent-pref="notify"></div>
+              </div>
+            </section>
+          </section>
+          <section class="settings-panel" id="settings-data" data-settings-panel="data" aria-labelledby="settings-data-title" hidden>
+            <header class="settings-page-heading"><p class="settings-eyebrow">工作台</p><h1 id="settings-data-title" tabindex="-1">归档与数据</h1><p>管理已归档的对话和任务记录。删除记录不会删除输出目录中的 CAD 文件。</p></header>
+            <section class="preference-section" aria-labelledby="archive-title"><h2 id="archive-title">已归档</h2>
+              <div class="pref-group"><div class="pref-row"><div><strong id="archive-count">没有已归档的记录</strong><small>归档的记录不显示在侧栏，可在任务历史中搜索和恢复。</small></div><div class="pref-actions"><button type="button" id="archive-view" class="button secondary compact">查看已归档</button><button type="button" id="archive-clear" class="button danger compact">全部删除</button></div></div></div>
+            </section>
+            <section class="preference-section" aria-labelledby="records-title"><h2 id="records-title">记录</h2>
+              <div class="pref-group"><div class="pref-row"><div><strong id="records-count"></strong><small>本机最多保留 600 条记录。达到上限时先移除最早的已归档记录，置顶记录不会被移除。</small></div></div></div>
+            </section>
+          </section>
+          <section class="settings-panel" id="settings-usage" data-settings-panel="usage" aria-labelledby="settings-usage-title" hidden>
+            <header class="settings-page-heading"><p class="settings-eyebrow">模型</p><h1 id="settings-usage-title" tabindex="-1">用量</h1><p>按模型统计本机对话记录中接口返回的 token 用量。</p></header>
+            <section class="preference-section" aria-labelledby="usage-title"><h2 id="usage-title">各模型用量</h2><div id="usage-table" class="usage-table"></div></section>
+          </section>
+          <section class="settings-panel" id="settings-providers" data-settings-panel="providers" aria-labelledby="settings-title" hidden>
+            <header class="settings-page-heading"><p class="settings-eyebrow">集成</p><h1 id="settings-title" tabindex="-1">模型与 API</h1><p>配置模型供应商、API 地址和模型目录，为机械任务选用合适的模型。</p></header>
+            <div class="provider-list-label"><h2 id="profiles-title">模型供应商</h2><span id="provider-count" hidden></span></div>
+            <ul id="profiles" class="provider-list" aria-labelledby="profiles-title"></ul>
+            <div id="provider-empty" class="provider-empty" hidden><i data-icon="chip"></i><div><strong>还没有模型供应商</strong><p>添加连接后，就能从输入框右下角选择模型。</p></div></div>
+            <button class="provider-add" id="new-profile" aria-controls="profile-form" aria-expanded="false" type="button" disabled><i data-icon="plus"></i>添加模型供应商</button>
+            <p id="providers-note" class="inline-status" role="status"></p>
+            <form id="profile-form" class="provider-editor" aria-labelledby="editor-title" novalidate hidden>
+              <header class="provider-editor-heading"><div><p class="settings-eyebrow">连接配置</p><h2 id="editor-title" tabindex="-1">添加模型供应商</h2></div><button type="button" class="icon-button editor-close" id="close-profile" aria-label="关闭供应商配置" title="关闭"><i data-icon="close"></i></button></header>
+              <fieldset id="provider-fields" class="provider-fields">
+                <div id="provider-presets" class="provider-presets" role="radiogroup" aria-label="选择供应商"></div>
+                <p id="provider-kind-help" class="provider-help"></p>
+                <div class="provider-editor-grid">
+                  <label class="provider-span" for="profile-url">API 地址<input id="profile-url" type="url" maxlength="2048" placeholder="输入 API 的 Base URL" spellcheck="false" autocomplete="off" required></label>
+                  <div class="provider-span provider-triple">
+                    <label for="profile-api">API 协议<select id="profile-api" aria-describedby="profile-api-help"></select></label>
+                    <label for="profile-name"><span>显示名称 <small>可选</small></span><input id="profile-name" maxlength="80" autocomplete="off"></label>
+                    <label for="profile-id"><span>供应商 ID <small>可选</small></span><input id="profile-id" maxlength="64" pattern="[a-z][a-z0-9\-]*" autocomplete="off" spellcheck="false" placeholder="留空自动生成" title="以小写字母开头，只含小写字母、数字和连字符，保存后不能修改。"></label>
+                    <small id="profile-api-help" class="provider-triple-help"></small>
+                  </div>
+                  <label class="provider-span" for="profile-key"><span>API 密钥 <small id="key-state">可选</small> <small>· 由当前 Windows 用户加密保存在本机</small></span><input id="profile-key" type="password" name="api-key" maxlength="4096" autocomplete="new-password" placeholder="输入 API 密钥"></label>
+                  <label class="provider-span check-field" id="clear-key-row" for="clear-key" hidden><input id="clear-key" type="checkbox">清除已保存的密钥</label>
+                </div>
+                <section class="provider-catalog" aria-labelledby="catalog-title">
+                  <header><div><h3 id="catalog-title">模型目录 <span id="catalog-count"></span></h3><p class="provider-help">从接口获取或手动添加模型。自定义网关可为每个模型选用支持的思考强度协议。</p></div><button class="button secondary provider-action" id="fetch-models" type="button"><i data-icon="refresh"></i>获取可用模型</button></header>
+                  <div id="catalog-discovery" class="catalog-discovery" hidden><label for="discovered-models" class="sr-only">接口返回的模型</label><select id="discovered-models" aria-label="接口返回的模型"></select><button type="button" class="button secondary provider-action" id="add-discovered">加入目录</button></div>
+                  <div id="catalog-rows" class="catalog-rows" aria-label="已添加的模型 ID"></div>
+                  <p id="catalog-empty" class="catalog-empty" hidden>暂无模型。可获取目录，或手动添加模型 ID。</p>
+                  <button type="button" class="button secondary provider-action" id="add-model"><i data-icon="plus"></i>添加模型</button>
+                  <p id="catalog-route-warning" class="catalog-route-warning" role="status" hidden></p>
+                </section>
+                <div class="provider-editor-footer"><button type="button" class="button secondary provider-action" id="cancel-profile">取消</button><button type="submit" class="button primary provider-action" id="save-profile">创建供应商</button></div>
+              </fieldset>
+              <p id="profile-note" class="inline-status" role="status" tabindex="-1"></p>
+            </form>
+            <div class="settings-footnote"><i data-icon="sliders"></i><p>配置完成后，可在<strong>任务分工</strong>中为每个环节选择模型和思考强度。</p><button type="button" id="routes-from-models">前往任务分工<i data-icon="right"></i></button></div>
+          </section>
+          <section class="settings-panel" id="settings-routes" data-settings-panel="routes" aria-labelledby="settings-routes-title" hidden>
+            <header class="settings-page-heading route-page-heading">
+              <div><p class="settings-eyebrow">机械工作流</p><h1 id="settings-routes-title" tabindex="-1">任务分工</h1><p>为每个环节指定模型和思考强度。未单独设置的选项沿用输入框中的选择。</p></div>
+              <button type="button" class="button secondary" id="models-from-routes">管理模型</button>
+            </header>
+            <form id="route-form">
+              <div class="route-toolbar">
+                <div class="segments route-modules" role="group" aria-label="配置分工的任务方向"><button type="button" data-route="sw_to_cad" aria-pressed="true">模型出图</button><button type="button" data-route="cad_to_sw" aria-pressed="false">图纸建模</button></div>
+                <p class="route-defaults"><strong>输入框默认值</strong><span id="route-defaults-value"></span></p>
+              </div>
+              <ol id="route-stages" class="route-grid" aria-label="工作流环节"></ol>
+              <details class="settings-card route-acceptance">
+                <summary>查看最终验收标准</summary>
+                <ul id="route-acceptance" class="route-acceptance-list"></ul>
+              </details>
+              <div class="form-actions route-actions"><button class="button primary" id="save-route" type="submit">保存任务分工</button><p id="route-note" class="inline-status" role="status"></p></div>
+            </form>
+          </section>
+          <section class="settings-panel" id="settings-templates" data-settings-panel="templates" aria-labelledby="settings-templates-title" hidden>
+            <header class="settings-page-heading"><p class="settings-eyebrow">机械工作流</p><h1 id="settings-templates-title" tabindex="-1">模型出图模板</h1><p>设置本地出图使用的图框。</p></header>
+            <section class="settings-card" id="drawing-templates" aria-labelledby="templates-title">
+              <div class="settings-heading"><div><h2 id="templates-title">图框配置</h2><p>本地出图按纸幅套用 DWG 图框，DWG、DXF 和 PDF 使用同一图框。</p></div></div>
+              <div class="template-list">
+                <div class="template-row">
+                  <div class="template-info"><i data-icon="drawing"></i><div><strong>A3 横向</strong><span id="template-a3-name">使用内置图框</span></div></div>
+                  <div class="template-actions"><button type="button" class="button ghost compact" data-template-clear="a3" aria-label="A3 横向恢复内置图框" hidden>恢复内置</button><button type="button" class="button secondary compact" data-template-import="a3" aria-label="导入 A3 横向 DWG">导入 DWG</button></div>
+                </div>
+                <div class="template-row">
+                  <div class="template-info"><i data-icon="drawing"></i><div><strong>A4 纵向</strong><span id="template-a4-name">使用内置图框</span></div></div>
+                  <div class="template-actions"><button type="button" class="button ghost compact" data-template-clear="a4" aria-label="A4 纵向恢复内置图框" hidden>恢复内置</button><button type="button" class="button secondary compact" data-template-import="a4" aria-label="导入 A4 纵向 DWG">导入 DWG</button></div>
+                </div>
+              </div>
+              <p class="template-help">请先打开 AutoCAD，选择模型空间内按毫米实际尺寸绘制的单张 DWG 图框。导入后模板副本保存在本机。</p>
+              <p id="template-note" class="inline-status" role="status"></p>
+            </section>
+          </section>
+          <section class="settings-panel" id="settings-cad" data-settings-panel="cad" aria-labelledby="settings-cad-title" hidden>
+            <header class="settings-page-heading"><p class="settings-eyebrow">机械制图</p><h1 id="settings-cad-title" tabindex="-1">CAD 环境</h1><p>检查本机安装的 SolidWorks 和 AutoCAD。安装多个版本时，可在软件未运行时选择要打开的版本。</p></header>
+            <section class="preference-section" aria-labelledby="cad-apps-title"><div class="settings-section-heading"><h2 id="cad-apps-title">已检测的软件</h2><button id="prefs-refresh" type="button" class="button secondary compact"><i data-icon="refresh"></i>刷新状态</button></div><div id="prefs-cad-list" class="pref-group cad-list" aria-live="polite"><p class="muted">正在检查本机软件…</p></div></section>
+          </section>
+          <section class="settings-panel" id="settings-shortcuts" data-settings-panel="shortcuts" aria-labelledby="settings-shortcuts-title" hidden>
+            <header class="settings-page-heading"><p class="settings-eyebrow">帮助</p><h1 id="settings-shortcuts-title" tabindex="-1">快捷键与关于</h1><p>在键盘上切换任务、设置和文件面板。</p></header>
+            <section class="preference-section" aria-labelledby="shortcuts-title"><h2 id="shortcuts-title">快捷键</h2><dl class="pref-group hotkey-list">
+              <div class="pref-row"><dt>新建任务</dt><dd><kbd>Ctrl</kbd> <kbd>N</kbd></dd></div>
+              <div class="pref-row"><dt>搜索任务</dt><dd><kbd>Ctrl</kbd> <kbd>K</kbd></dd></div>
+              <div class="pref-row"><dt>提交当前任务（在输入框内）</dt><dd><kbd>Ctrl</kbd> <kbd>Enter</kbd></dd></div>
+              <div class="pref-row"><dt>打开设置</dt><dd><kbd>Ctrl</kbd> <kbd>,</kbd></dd></div>
+              <div class="pref-row"><dt>新建对话</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd></dd></div>
+              <div class="pref-row"><dt>重命名当前对话或任务</dt><dd><kbd>F2</kbd></dd></div>
+              <div class="pref-row"><dt>停止生成（对话中）</dt><dd><kbd>Ctrl</kbd> <kbd>.</kbd></dd></div>
+              <div class="pref-row"><dt>对话命令</dt><dd><kbd>/</kbd></dd></div>
+              <div class="pref-row"><dt>关闭菜单、摘要或文件面板</dt><dd><kbd>Esc</kbd></dd></div>
+              <div class="pref-row"><dt>调整分栏（焦点在分隔线上）</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+            </dl></section>
+            <section class="preference-section" aria-labelledby="about-title"><h2 id="about-title">关于</h2><div class="pref-group"><div class="pref-row"><div><strong>Mechanical Agent</strong><small>SolidWorks 与 AutoCAD 工作台</small></div><span id="about-version" class="app-version"></span></div></div></section>
+          </section>
+        </div>
+      </section>
+    </main>
+    <div class="pane-divider" id="rail-divider" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="rail" aria-label="右侧预览宽度" title="拖动调整预览宽度，双击恢复默认" hidden></div>
+    <button type="button" id="panel-scrim" class="panel-scrim" tabindex="-1" aria-label="关闭右侧面板" hidden></button>
+    <aside id="rail" class="right-rail" aria-label="文件与任务详情" hidden>
+      <div class="rail-toolbar">
+        <div class="tab-list" id="file-tabs" role="tablist" aria-label="右侧标签页"></div>
+        <div class="rail-actions">
+          <button type="button" class="icon-button" id="tab-add" aria-label="新建标签页" title="新建标签页"><i data-icon="plus"></i></button>
+          <button type="button" class="icon-button" id="rail-expand" aria-label="放大右侧面板" title="放大右侧面板" aria-pressed="false"><i data-icon="expand"></i></button>
+          <button type="button" class="icon-button" id="rail-close" aria-label="收起右侧面板" title="收起右侧面板"><i data-icon="panel"></i></button>
+        </div>
+      </div>
+      <div id="rail-pinned" class="rail-pinned">
+        <section id="environment" class="rail-pinned-env" aria-labelledby="environment-title">
+          <div class="rail-pinned-head">
+            <h3 id="environment-title">CAD 环境</h3>
+            <button type="button" class="icon-button" id="refresh" title="刷新 CAD 状态" aria-label="刷新 CAD 状态"><i data-icon="refresh"></i></button>
+          </div>
+          <div id="cad-list" class="cad-list"><p class="muted">正在检查本机软件…</p></div>
+        </section>
+        <section id="cad-preview" class="cad-preview" aria-label="实时视图" hidden>
+          <div class="cad-preview-bar">
+            <div class="cad-preview-heading">
+              <span class="status-dot" id="cad-preview-dot" aria-hidden="true"></span>
+              <span id="cad-preview-title" class="cad-preview-title">实时视图</span>
+              <span id="cad-preview-name" class="cad-preview-pill" hidden></span>
+            </div>
+            <div class="cad-preview-controls">
+              <button type="button" id="cad-preview-prev" class="icon-button" aria-label="上一个窗口" title="上一个窗口" hidden><i data-icon="left"></i></button>
+              <span id="cad-preview-counter" class="cad-preview-counter" hidden></span>
+              <button type="button" id="cad-preview-next" class="icon-button" aria-label="下一个窗口" title="下一个窗口" hidden><i data-icon="right"></i></button>
+              <button type="button" id="cad-preview-refresh" class="icon-button" aria-label="刷新实时视图" title="刷新实时视图"><i data-icon="refresh"></i></button>
+              <button type="button" id="cad-preview-toggle" class="icon-button cad-preview-toggle" aria-label="收起实时视图" title="收起实时视图" aria-controls="cad-preview-view" aria-expanded="true"><i data-icon="down"></i></button>
+            </div>
+          </div>
+          <div id="cad-preview-view" class="cad-preview-view">
+            <video id="cad-preview-video" aria-label="当前窗口实时画面" autoplay muted playsinline hidden></video>
+            <img id="cad-preview-image" alt="当前阶段画面" hidden>
+            <div id="cad-preview-empty" class="cad-preview-empty">
+              <p id="cad-preview-status" class="cad-preview-status" role="status"></p>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="file-browser rail-pane" id="files-pane" role="tabpanel" tabindex="0">
+        <div class="browser-inner">
+          <label class="file-search"><i data-icon="search"></i><input type="search" id="file-search" aria-label="搜索产物" placeholder="搜索图纸、模型或任务文件" autocomplete="off"></label>
+          <div class="browser-shortcuts"><h2>快捷入口</h2><div class="shortcut-grid">
+            <button id="browse-details" type="button" class="shortcut"><i data-icon="activity"></i><span>任务记录</span></button>
+            <button id="browse-environment" type="button" class="shortcut"><div class="shortcut-top"><i data-icon="monitor"></i><span class="status-dot" id="browse-cad-dot" aria-hidden="true"></span></div><span>CAD 环境</span></button>
+            <button id="browse-output" type="button" class="shortcut"><i data-icon="folder"></i><span>任务目录</span></button>
+          </div><div class="side-shortcut-grid">
+            <button id="browse-side-sub" type="button" class="shortcut side-shortcut"><i data-icon="branch"></i><span>开启侧面子对话</span></button>
+          </div></div>
+          <section id="chat-files-section" class="browser-artifacts chat-files-section" aria-labelledby="chat-files-heading" hidden>
+            <div class="browse-heading"><h2 id="chat-files-heading">对话文件</h2><span class="rail-count" id="chat-files-count" aria-live="polite"></span><button type="button" id="chat-folder-open" class="button ghost compact" title="在资源管理器中打开这个对话的文件夹"><i data-icon="folder"></i>打开文件夹</button></div>
+            <div id="chat-file-list" class="chat-file-list" role="list" aria-labelledby="chat-files-heading"></div>
+          </section>
+          <section id="browser-sources" class="browser-artifacts" aria-labelledby="browser-source-label" hidden>
+            <div class="browse-heading"><h2 id="browser-source-label">来源</h2></div>
+            <div id="browser-source-list" class="summary-list"></div>
+          </section>
+          <section class="browser-artifacts" aria-labelledby="browser-heading">
+            <div class="browse-heading"><h2 id="browser-heading">最近产物</h2><span class="rail-count" id="browse-count" aria-live="polite"></span></div>
+            <div id="browser-files" class="browser-grid"></div>
+          </section>
+        </div>
+      </section>
+      <section class="rail-pane detail-pane" id="details-pane" role="tabpanel" tabindex="0" hidden>
+        <div class="rail-header"><h2>任务详情</h2><span id="current-state" class="status-badge">等待任务</span></div>
+        <section id="progress" class="rail-section" aria-labelledby="progress-title">
+          <div class="rail-label"><h3 id="progress-title">执行进度</h3><button id="stop-task" type="button" class="button danger compact" hidden><i data-icon="stop"></i>停止</button></div>
+          <div id="task-context" class="task-context"></div>
+          <ol id="timeline" class="timeline" aria-label="任务执行步骤"></ol>
+        </section>
+        <section class="rail-section last" aria-labelledby="results-title">
+          <div class="rail-label"><h3 id="results-title">任务产物</h3><span id="file-count" class="rail-count">0</span></div>
+          <div id="results"></div>
+        </section>
+      </section>
+      <section id="text-pane" class="rail-pane text-pane" role="tabpanel" tabindex="0" hidden>
+        <div class="pdf-head"><h2 id="text-title">执行报告</h2><button id="text-external" type="button" class="icon-button" aria-label="在系统中打开" title="在系统中打开"><i data-icon="external"></i></button></div>
+        <div class="text-body" tabindex="0"><p id="text-message" class="muted" role="status"></p><pre id="text-data" hidden></pre></div>
+      </section>
+      <section id="pdf-pane" class="rail-pane pdf-pane" role="tabpanel" tabindex="0" hidden>
+        <div class="pdf-head"><h2 id="pdf-title">PDF</h2><button id="pdf-external" type="button" class="icon-button" aria-label="在系统中打开" title="在系统中打开"><i data-icon="external"></i></button></div>
+        <div class="pdf-body" id="pdf-body" data-fit="true"><p class="muted" id="pdf-message" role="status"></p><canvas id="pdf-canvas" hidden aria-label="CAD PDF 页面"></canvas></div>
+        <div class="pdf-foot"><div class="page-controls"><button id="pdf-prev" type="button" class="icon-button" aria-label="上一页" title="上一页"><i data-icon="left"></i></button><span id="pdf-count"></span><button id="pdf-next" type="button" class="icon-button" aria-label="下一页" title="下一页"><i data-icon="right"></i></button></div><button id="pdf-fit" type="button" class="button ghost compact">适合宽度</button></div>
+      </section>
+      <section id="side-chat-pane" class="rail-pane side-chat-pane" role="tabpanel" tabindex="0" hidden>
+        <header class="side-chat-head">
+          <div class="side-chat-top">
+            <div class="side-chat-heading"><i data-icon="branch"></i><strong>侧边子对话</strong></div>
+            <div class="side-chat-actions">
+              <button type="button" id="side-chat-promote" class="icon-button" title="在主区域打开此对话" aria-label="在主区域打开此对话" hidden><i data-icon="external"></i></button>
+              <button type="button" id="side-chat-close" class="icon-button" title="关闭侧边子对话标签页" aria-label="关闭侧边子对话"><i data-icon="close"></i></button>
+            </div>
+          </div>
+          <p id="side-chat-subtitle" class="side-chat-subtitle"></p>
+          <div id="side-sub-bar" class="side-sub-bar">
+            <select id="side-sub-select" class="side-sub-select" aria-label="选择侧边子对话"></select>
+            <button type="button" id="side-sub-new" class="button secondary compact" title="开启新的独立侧边子对话"><i data-icon="plus"></i><span>新建</span></button>
+            <label id="side-carry-context-wrap" class="side-carry-context" title="首条消息自动附带主对话或主任务的简明上下文">
+              <input type="checkbox" id="side-carry-context" checked>
+              <span>带入主上下文</span>
+            </label>
+          </div>
+        </header>
+        <div id="side-chat-scroll" class="side-chat-scroll" tabindex="0" aria-label="侧边子对话消息">
+          <div id="side-chat-empty" class="side-chat-empty">
+            <div class="side-chat-empty-icon"><i data-icon="chat"></i></div>
+            <h3 id="side-chat-empty-title">侧边子对话</h3>
+            <p id="side-chat-empty-desc">这里继续提问，不会打断主对话或主建模任务</p>
+          </div>
+          <div id="side-chat-messages" class="side-chat-messages" role="log" aria-label="侧边聊天内容"></div>
+          <p id="side-chat-status" class="side-chat-status" role="status" hidden></p>
+        </div>
+        <div class="side-chat-dock">
+          <form id="side-chat-form" class="side-chat-composer" novalidate>
+            <textarea id="side-chat-input" rows="2" maxlength="20000" aria-label="侧边聊天输入" placeholder="和 Mechanical Agent 一起工作…（Ctrl+Enter 发送）"></textarea>
+            <div class="side-chat-bar">
+              <span id="side-chat-model-badge" class="side-chat-model-badge"></span>
+              <div class="side-chat-send-group">
+                <button type="button" id="side-chat-stop" class="send-button stop-button side-round-send" title="停止生成" aria-label="停止生成" hidden><i data-icon="stop"></i></button>
+                <button type="submit" id="side-chat-send" class="send-button side-round-send" title="发送（Ctrl+Enter）" aria-label="发送"><i data-icon="up"></i></button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+    </aside>
+  </div>
+  <dialog id="delete-dialog" aria-labelledby="delete-heading"><div class="dialog-head"><h2 id="delete-heading">删除模型供应商</h2></div><p id="delete-text"></p><form method="dialog" class="dialog-foot"><button class="button secondary" value="cancel" autofocus>取消</button><button class="button danger" value="delete">确认删除</button></form></dialog>
+  <dialog id="project-remove-dialog" aria-labelledby="project-remove-heading" aria-describedby="project-remove-note project-remove-folder">
+    <div class="dialog-head"><h2 id="project-remove-heading">移除项目</h2></div>
+    <p id="project-remove-folder" class="project-remove-folder"></p>
+    <p id="project-remove-note">本地文件及产物会保留，已有任务会移到「无项目记录」。</p>
+    <form method="dialog" class="dialog-foot">
+      <button id="cancel-project-remove" class="button secondary" value="cancel" autofocus>取消</button>
+      <button id="confirm-project-remove" class="button danger" type="button">移除项目</button>
+    </form>
+  </dialog>
+  <div class="session-menu" id="session-menu" role="menu" aria-label="记录操作" hidden></div>
+  <dialog id="rename-dialog" aria-labelledby="rename-heading"><form id="rename-form" class="rename-form"><div class="dialog-head"><h2 id="rename-heading">重命名</h2></div><div class="dialog-body"><label for="rename-input" class="sr-only">新标题</label><input id="rename-input" maxlength="80" autocomplete="off" required><p id="rename-note" class="inline-status" data-error="true" role="status"></p></div><div class="dialog-foot"><button id="rename-cancel" type="button" class="button secondary">取消</button><button type="submit" class="button primary">保存</button></div></form></dialog>
+  <dialog id="session-delete-dialog" aria-labelledby="session-delete-heading" aria-describedby="session-delete-text"><div class="dialog-head"><h2 id="session-delete-heading">删除记录</h2></div><p id="session-delete-text"></p><form method="dialog" class="dialog-foot"><button class="button secondary" value="cancel" autofocus>取消</button><button class="button danger" value="delete" id="session-delete-confirm">删除</button></form></dialog>
+  <dialog id="file-rename-dialog" aria-labelledby="file-rename-heading"><form id="file-rename-form" class="rename-form"><div class="dialog-head"><h2 id="file-rename-heading">重命名文件</h2></div><div class="dialog-body"><label for="file-rename-input" class="sr-only">新文件名</label><input id="file-rename-input" maxlength="120" autocomplete="off" spellcheck="false" required><p id="file-rename-note" class="inline-status" data-error="true" role="status"></p></div><div class="dialog-foot"><button id="file-rename-cancel" type="button" class="button secondary">取消</button><button type="submit" class="button primary">保存</button></div></form></dialog>
+  <dialog id="file-delete-dialog" aria-labelledby="file-delete-heading" aria-describedby="file-delete-text"><div class="dialog-head"><h2 id="file-delete-heading">删除文件？</h2></div><p id="file-delete-text"></p><form method="dialog" class="dialog-foot"><button class="button secondary" value="cancel" autofocus>取消</button><button class="button danger" value="delete" id="file-delete-confirm">删除</button></form></dialog>
+  <dialog id="image-preview-dialog" class="image-preview" aria-labelledby="image-preview-name"><div class="dialog-head"><h2 id="image-preview-name">图片</h2><span class="image-preview-actions"><button id="image-preview-open" type="button" class="icon-button" title="用系统应用打开" aria-label="用系统应用打开"><i data-icon="external"></i></button><button id="image-preview-close" type="button" class="icon-button" title="关闭" aria-label="关闭"><i data-icon="close"></i></button></span></div><div class="image-preview-body"><img id="image-preview-img" alt=""></div></dialog>
+  <div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-action" type="button" class="button ghost compact" hidden></button></div>
+</body>
+</html>

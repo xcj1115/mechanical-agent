@@ -1,0 +1,75 @@
+{
+  "name": "mechanical-agent",
+  "version": "0.8.62",
+  "private": true,
+  "description": "Mechanical Agent · SolidWorks 与 AutoCAD 工作台",
+  "author": "Mechanical Agent",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare:assets": "node scripts/prepare.mjs",
+    "start": "npm run prepare:assets && electron .",
+    "package:windows": "npm run prepare:assets && electron-builder --win nsis --x64 --publish never",
+    "test:desktop": "node tests/smoke.cjs",
+    "test:workspace": "node tests/workspace.cjs",
+    "test:sessions": "node tests/sessions.cjs",
+    "test:attachments": "node tests/attachments.cjs",
+    "test:agent": "node tests/agent.cjs",
+    "test:side-chat": "node tests/side-chat.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "pdfjs-dist": "6.5.438",
+    "playwright-core": "1.65.1"
+  },
+  "build": {
+    "appId": "local.cad.mechanical-agent",
+    "productName": "Mechanical Agent",
+    "artifactName": "Mechanical-Agent-${version}-${arch}-Setup.${ext}",
+    "executableName": "MechanicalAgent",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "engine.cjs",
+      "workspace.cjs",
+      "chat.cjs",
+      "agent-tools.cjs",
+      "preload.cjs",
+      "renderer/**/*",
+      "assets/mark.png",
+      "assets/mark.ico",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist/desktop-runtime/CadEngine",
+        "to": "cad-engine"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/mark.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mechanical Agent",
+      "installerIcon": "assets/mark.ico",
+      "uninstallerIcon": "assets/mark.ico",
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ],
+      "language": "2052"
+    }
+  }
+}

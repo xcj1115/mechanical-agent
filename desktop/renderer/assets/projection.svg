@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 370 226" fill="none">
+  <defs>
+    <pattern id="grid" width="17" height="17" x="8" y="10" patternUnits="userSpaceOnUse"><path d="M17 0H0v17" stroke="#ccd6cb" stroke-width=".7"/></pattern>
+    <clipPath id="clip"><rect x="15" y="12" width="339" height="199" rx="11"/></clipPath>
+  </defs>
+  <g clip-path="url(#clip)"><path d="M20 28h320v176H20z" fill="url(#grid)" opacity=".74"/>
+    <path d="M109 147 234 147M171.5 112v70M44 128h42M65 106v44M258 105h56M285 79v54" stroke="#879f8d" stroke-dasharray="5 4" opacity=".7"/>
+    <g transform="translate(152 46)" stroke="#335947" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m-49 67 100-51 78 39L29 107z" fill="#dce7db"/>
+      <path d="M-49 67v22l78 39 100-52V55M29 107v21" fill="#bbcfc0"/>
+      <path d="M-49 67l78 40 100-52M-49 89l78 39 100-52"/>
+      <ellipse cx="-20" cy="65" rx="10" ry="5.4" transform="rotate(-8 -20 65)" fill="#f4f6ef"/>
+      <ellipse cx="17" cy="85" rx="10" ry="5.4" transform="rotate(-8 17 85)" fill="#f4f6ef"/>
+      <ellipse cx="83" cy="51" rx="10" ry="5.4" transform="rotate(-8 83 51)" fill="#f4f6ef"/>
+      <ellipse cx="47" cy="32" rx="10" ry="5.4" transform="rotate(-8 47 32)" fill="#f4f6ef"/>
+      <path d="M1 36V7l46-23 34 17v31L34 55z" fill="#e6eee2"/>
+      <path d="M1 7l33 16L81 1M34 23v32"/>
+      <path d="M1 39v12m33 7v13m47-36v12" stroke="#668473" stroke-dasharray="3.5 4"/>
+    </g>
+    <path d="M72 171 96 183 181 141M142 198h98m-49-9v17m-75-8h12" stroke="#65836e" opacity=".65"/>
+    <circle cx="96" cy="183" r="3" fill="#d89552"/>
+    <circle cx="255" cy="147" r="3" fill="#d89552"/>
+    <path d="M274 51h43m-21-20v39m-42 76h59" stroke="#708f78" stroke-dasharray="3 4"/>
+    <circle cx="296" cy="51" r="13" stroke="#708f78"/>
+    <text x="24" y="40" fill="#576f60" font-size="9" font-family="Consolas,monospace" letter-spacing="1.4">MODEL / PROJECTION</text>
+    <text x="262" y="188" fill="#576f60" font-size="9" font-family="Consolas,monospace" letter-spacing="1.4">ISO · 01</text>
+  </g>
+</svg>
